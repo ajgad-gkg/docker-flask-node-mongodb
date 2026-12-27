@@ -1,0 +1,335 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Docker CRUD Application</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 40px 20px;
+            font-family: Arial, sans-serif;
+            background: #101827;
+            color: white;
+        }
+
+        .container {
+            max-width: 700px;
+            margin: auto;
+            background: #1e293b;
+            padding: 30px;
+            border-radius: 15px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #38bdf8;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 10px;
+            margin: 25px 0;
+        }
+
+        input {
+            flex: 1;
+            min-width: 0;
+            padding: 13px;
+            border: none;
+            border-radius: 7px;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 11px 15px;
+            border: none;
+            border-radius: 7px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .add-btn {
+            background: #38bdf8;
+            color: #082f49;
+        }
+
+        .edit-btn {
+            background: #facc15;
+            color: #422006;
+        }
+
+        .delete-btn {
+            background: #ef4444;
+            color: white;
+        }
+
+        .name-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .name-list li {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 13px;
+            margin: 10px 0;
+            background: #334155;
+            border-radius: 8px;
+        }
+
+        .name-text {
+            overflow-wrap: anywhere;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        #status {
+            text-align: center;
+            color: #38bdf8;
+            margin: 15px 0;
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 18px;
+            }
+
+            .name-list li {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Docker CRUD Application</h1>
+
+    <p style="text-align:center">
+        Node.js + Flask + MongoDB Atlas
+    </p>
+
+    <div class="input-area">
+        <input
+            type="text"
+            id="nameInput"
+            placeholder="Enter a name"
+        >
+
+        <button class="add-btn" onclick="addName()">
+            Add
+        </button>
+    </div>
+
+    <p id="status">Loading names...</p>
+
+    <ul id="nameList" class="name-list"></ul>
+
+</div>
+
+<script>
+
+const API_URL = "http://localhost:8000/api";
+
+
+// Display status messages
+function showStatus(message) {
+    document.getElementById("status").textContent = message;
+}
+
+
+// READ: Get names from MongoDB Atlas
+async function loadNames() {
+
+    try {
+
+        const response = await fetch(API_URL);
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Unable to load names");
+        }
+
+        const list = document.getElementById("nameList");
+
+        list.replaceChildren();
+
+        result.data.forEach(item => {
+
+            const li = document.createElement("li");
+
+            const name = document.createElement("span");
+            name.className = "name-text";
+            name.textContent = item.name;
+
+            const actions = document.createElement("div");
+            actions.className = "actions";
+
+            const editButton = document.createElement("button");
+            editButton.className = "edit-btn";
+            editButton.textContent = "Edit";
+            editButton.onclick = () => editName(item);
+
+            const deleteButton = document.createElement("button");
+            deleteButton.className = "delete-btn";
+            deleteButton.textContent = "Delete";
+            deleteButton.onclick = () => deleteName(item.id);
+
+            actions.append(editButton, deleteButton);
+            li.append(name, actions);
+
+            list.appendChild(li);
+
+        });
+
+        showStatus(`Total names: ${result.data.length}`);
+
+    } catch (error) {
+
+        showStatus("Error: " + error.message);
+
+    }
+}
+
+
+// CREATE: Add a name
+async function addName() {
+
+    const input = document.getElementById("nameInput");
+    const name = input.value.trim();
+
+    if (!name) {
+        showStatus("Please enter a name");
+        return;
+    }
+
+    try {
+
+        const response = await fetch(API_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ name })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message || "Unable to add name");
+        }
+
+        input.value = "";
+
+        showStatus(result.message);
+
+        await loadNames();
+
+    } catch (error) {
+
+        showStatus("Error: " + error.message);
+
+    }
+}
+
+
+// UPDATE: Edit a name
+async function editName(item) {
+
+    const updatedName = prompt(
+        "Enter updated name:",
+        item.name
+    );
+
+    if (updatedName === null) return;
+
+    if (!updatedName.trim()) {
+        showStatus("Name cannot be empty");
+        return;
+    }
+
+    try {
+
+        const response = await fetch(`${API_URL}/${item.id}`, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                name: updatedName.trim()
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message || "Unable to update name");
+        }
+
+        showStatus(result.message);
+
+        await loadNames();
+
+    } catch (error) {
+
+        showStatus("Error: " + error.message);
+
+    }
+}
+
+
+// DELETE: Remove a name
+async function deleteName(id) {
+
+    if (!confirm("Are you sure you want to delete this name?")) {
+        return;
+    }
+
+    try {
+
+        const response = await fetch(`${API_URL}/${id}`, {
+            method: "DELETE"
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message || "Unable to delete name");
+        }
+
+        showStatus(result.message);
+
+        await loadNames();
+
+    } catch (error) {
+
+        showStatus("Error: " + error.message);
+
+    }
+}
+
+
+// Load names when website opens
+loadNames();
+
+</script>
+
+</body>
+</html>
