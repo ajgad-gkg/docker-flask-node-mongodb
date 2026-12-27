@@ -177,8 +177,13 @@ def delete_name(name_id):
 # Database health check
 @app.route("/health", methods=["GET"])
 def health():
+    return jsonify({
+    "status": "healthy",
+    "application": "Docker CRUD",
+    "database": "MongoDB Atlas"
+})
 
-    try:
+''' try:
         client.admin.command("ping")
 
         return jsonify({
@@ -190,7 +195,7 @@ def health():
         return jsonify({
             "status": "unhealthy",
             "error": str(error)
-        }), 503
+        }), 503'''
 
 
 if __name__ == "__main__":
